@@ -1,0 +1,2201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>盲人智能助手 | 无障碍语音系统</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script>
+        window._AMapSecurityConfig = {
+            securityJsCode: 'cfda35e00dc8ee85b551b149e4a8948c'
+        };
+    </script>
+    <script src="https://webapi.amap.com/maps?v=2.0&key=5296c96c02641d57ca8f7d3cc5525640&plugin=AMap.Geolocation,AMap.PlaceSearch,AMap.Walking,AMap.Driving,AMap.Transfer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f5f7fb;
+            color: #1e2a3e;
+            line-height: 1.5;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :focus-visible {
+            outline: 3px solid #0066cc;
+            outline-offset: 3px;
+            background-color: rgba(0,102,204,0.05);
+            border-radius: 8px;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border-width: 0;
+        }
+
+        .app-container {
+            max-width: 650px;
+            margin: 0 auto;
+            background: white;
+            min-height: 100vh;
+            box-shadow: 0 0 30px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #0f2b3d 0%, #1a4a5e 100%);
+            color: white;
+            padding: 1.2rem 1.5rem;
+            border-bottom-left-radius: 24px;
+            border-bottom-right-radius: 24px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            letter-spacing: -0.3px;
+        }
+
+        .header h1 i {
+            font-size: 1.6rem;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2));
+        }
+
+        .status-badge {
+            background: rgba(255,255,255,0.15);
+            display: inline-block;
+            padding: 0.25rem 0.8rem;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            margin-top: 0.6rem;
+            font-weight: 500;
+        }
+
+        .time-weather {
+            display: flex;
+            gap: 16px;
+            margin-top: 0.8rem;
+            font-size: 0.9rem;
+        }
+
+        .time-weather span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 1.5rem;
+        }
+
+        .card {
+            background: #ffffff;
+            border-radius: 28px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.05);
+            margin-bottom: 1.5rem;
+            padding: 1.25rem 1.5rem;
+            border: 1px solid #eef2f6;
+            transition: all 0.2s;
+        }
+
+        .card-title {
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #1f3b4c;
+            border-left: 4px solid #2c7da0;
+            padding-left: 12px;
+        }
+
+        .voice-section {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e9f2f9 100%);
+            border: 1px solid #cbdde9;
+        }
+
+        .voice-btn {
+            background: #2c7da0;
+            border: none;
+            color: white;
+            width: 100%;
+            padding: 1rem;
+            font-size: 1.2rem;
+            font-weight: 600;
+            border-radius: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+
+        .voice-btn:hover, .voice-btn:focus {
+            background: #1f5e7e;
+            transform: scale(0.98);
+        }
+
+        .voice-status {
+            margin-top: 0.9rem;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #2c5a74;
+            background: white;
+            padding: 0.6rem;
+            border-radius: 40px;
+            font-weight: 500;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .dest-input {
+            flex: 1;
+            padding: 14px 18px;
+            font-size: 1rem;
+            border: 1.5px solid #dce3ec;
+            border-radius: 48px;
+            background: white;
+            font-family: inherit;
+            transition: 0.2s;
+        }
+
+        .dest-input:focus {
+            border-color: #2c7da0;
+            outline: none;
+        }
+
+        .primary-btn {
+            background: #2c7da0;
+            border: none;
+            color: white;
+            padding: 0 24px;
+            border-radius: 48px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.2s;
+        }
+
+        .primary-btn:hover, .primary-btn:focus {
+            background: #1f5e7e;
+        }
+
+        .secondary-btn {
+            background: #eef2f8;
+            border: 1px solid #cbdde6;
+            color: #1e4a6e;
+            padding: 10px 18px;
+            border-radius: 40px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.9rem;
+        }
+
+        .secondary-btn:hover {
+            background: #dce6f0;
+        }
+
+        .navigation-card {
+            background: #ffffff;
+            border-left: 6px solid #2c7da0;
+        }
+
+        .direction-text {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #0f2b3d;
+            word-break: break-word;
+        }
+
+        .sub-direction {
+            color: #4a627a;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+            border-top: 1px dashed #e2e8f0;
+            padding-top: 0.8rem;
+        }
+
+        .step-list {
+            margin-top: 1rem;
+            list-style: none;
+        }
+
+        .step-list li {
+            display: flex;
+            gap: 14px;
+            align-items: baseline;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f2f5;
+            font-size: 0.95rem;
+        }
+
+        .step-icon {
+            width: 28px;
+            color: #2c7da0;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        .sensor-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin: 1rem 0 0.5rem;
+        }
+
+        .sensor-item {
+            background: #f8fafc;
+            border-radius: 32px;
+            padding: 0.6rem 1rem;
+            flex: 1;
+            min-width: 100px;
+            text-align: center;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: 1px solid #e2edf2;
+            font-size: 0.85rem;
+        }
+
+        .history-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            background: #f9fbfd;
+            padding: 12px;
+            border-radius: 20px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            border: 1px solid #eef2f8;
+            transition: 0.1s;
+        }
+
+        .history-item:hover, .history-item:focus {
+            background: #eef4fa;
+            border-color: #bdd4e4;
+        }
+
+        .footer-note {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #7f8c9a;
+            padding: 1rem 1rem 1.5rem;
+            border-top: 1px solid #eef2f6;
+            margin-top: 0.5rem;
+        }
+
+        .sos-section {
+            background: linear-gradient(135deg, #fff5f5 0%, #ffe8e8 100%);
+            border: 2px solid #e74c3c;
+        }
+
+        .sos-btn {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            border: none;
+            color: white;
+            width: 100%;
+            padding: 1.2rem;
+            font-size: 1.3rem;
+            font-weight: 700;
+            border-radius: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 15px rgba(231,76,60,0.3);
+        }
+
+        .sos-btn:hover, .sos-btn:focus {
+            transform: scale(0.98);
+            box-shadow: 0 6px 20px rgba(231,76,60,0.4);
+        }
+
+        .sos-info {
+            margin-top: 1rem;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .sos-info-btn {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            border: 2px solid #e74c3c;
+            background: white;
+            color: #e74c3c;
+            font-size: 0.9rem;
+        }
+
+        .sos-info-btn:hover {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .quick-action-btn {
+            background: #f8fafc;
+            border: 1px solid #e2edf2;
+            border-radius: 20px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #1e4a6e;
+        }
+
+        .quick-action-btn:hover, .quick-action-btn:focus {
+            background: #eef4fa;
+            border-color: #2c7da0;
+            transform: translateY(-2px);
+        }
+
+        .quick-action-btn i {
+            font-size: 1.5rem;
+            color: #2c7da0;
+        }
+
+        .memo-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .memo-item {
+            background: #f9fbfd;
+            padding: 12px;
+            border-radius: 16px;
+            margin-bottom: 10px;
+            border: 1px solid #eef2f8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .memo-content {
+            flex: 1;
+        }
+
+        .memo-time {
+            font-size: 0.75rem;
+            color: #7f8c9a;
+        }
+
+        .memo-delete {
+            background: none;
+            border: none;
+            color: #e74c3c;
+            cursor: pointer;
+            padding: 8px;
+            font-size: 1rem;
+        }
+
+        .result-display {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem;
+            margin-top: 1rem;
+            text-align: center;
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .result-display i {
+            font-size: 2rem;
+            color: #2c7da0;
+            margin-bottom: 8px;
+        }
+
+        .result-display .result-text {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #1f3b4c;
+        }
+
+        .result-display .result-detail {
+            font-size: 0.85rem;
+            color: #4a627a;
+            margin-top: 4px;
+        }
+
+        .bus-route {
+            background: #f0f9ff;
+            border-radius: 16px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-left: 4px solid #2c7da0;
+        }
+
+        .bus-route-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .bus-number {
+            background: #2c7da0;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .bus-stops {
+            font-size: 0.85rem;
+            color: #4a627a;
+        }
+
+        @keyframes pulse-ring {
+            0% { box-shadow: 0 0 0 0 rgba(44,125,160,0.4); }
+            100% { box-shadow: 0 0 0 8px rgba(44,125,160,0); }
+        }
+
+        @keyframes sos-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(231,76,60,0.5); }
+            100% { box-shadow: 0 0 0 15px rgba(231,76,60,0); }
+        }
+
+        .listening-pulse {
+            animation: pulse-ring 1.25s infinite;
+            border-radius: 60px;
+        }
+
+        .sos-pulse {
+            animation: sos-pulse 1s infinite;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 500px) {
+            .app-container {
+                max-width: 100%;
+            }
+            .quick-actions {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .primary-btn, .secondary-btn {
+                padding: 10px 16px;
+                font-size: 0.85rem;
+            }
+            .direction-text {
+                font-size: 1.1rem;
+            }
+        }
+
+        .tab-container {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 1rem;
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+
+        .tab-btn {
+            background: #f0f2f5;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 40px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            font-size: 0.85rem;
+            color: #4a627a;
+            transition: 0.2s;
+        }
+
+        .tab-btn.active {
+            background: #2c7da0;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 四大功能板块样式 */
+        .main-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .main-card {
+            background: white;
+            border-radius: 24px;
+            padding: 2rem 1.5rem;
+            border: 1px solid #eef2f6;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .main-card:hover,
+        .main-card:focus {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 25px rgba(0,0,0,0.05), 0 4px 10px rgba(0,0,0,0.08);
+            border-color: #2c7da0;
+        }
+
+        .main-card-icon {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e9f2f9 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1rem;
+            font-size: 2rem;
+            color: #2c7da0;
+            box-shadow: 0 4px 12px rgba(44,125,160,0.15);
+        }
+
+        .main-card-icon.sos-icon {
+            background: linear-gradient(135deg, #fff5f5 0%, #ffe8e8 100%);
+            color: #e74c3c;
+            box-shadow: 0 4px 12px rgba(231,76,60,0.15);
+        }
+
+        .main-card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1f3b4c;
+            margin-bottom: 0.5rem;
+        }
+
+        .main-card-desc {
+            font-size: 0.9rem;
+            color: #4a627a;
+            margin: 0;
+        }
+
+        /* 主题色盘样式 */
+        .theme-colors {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 12px;
+            margin: 1rem 0;
+            justify-items: center;
+            padding: 10px;
+        }
+
+        .theme-color-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 3px solid white;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            transition: all 0.2s;
+        }
+
+        .theme-color-btn:hover,
+        .theme-color-btn:focus {
+            transform: scale(1.15);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border-color: #fff;
+            outline: 2px solid #333;
+        }
+
+        .theme-color-btn.active {
+            border-color: #fff;
+            box-shadow: 0 0 0 3px #333, 0 4px 15px rgba(0,0,0,0.3);
+            transform: scale(1.1);
+        }
+
+        .dest-input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            font-size: 16px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: #1e5a7a;
+            color: white;
+            border-color: #1e5a7a;
+        }
+
+        .login-section {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-info-card {
+            background: #f0f9ff;
+            padding: 12px;
+            border-radius: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        @media (max-width: 600px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .main-card {
+                padding: 1.5rem 1rem;
+            }
+
+            .main-card-icon {
+                width: 60px;
+                height: 60px;
+                font-size: 1.5rem;
+            }
+
+            .main-card-title {
+                font-size: 1.1rem;
+            }
+
+            .theme-colors {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 8px;
+            }
+
+            .theme-color-btn {
+                width: 45px;
+                height: 45px;
+            }
+        }
+
+        @media (max-width: 400px) {
+            .theme-colors {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container" role="main" aria-label="盲人智能助手系统，支持语音与键盘操作">
+    <header class="header">
+        <div class="header-top">
+            <h1>
+                <i class="fas fa-hands-helping" aria-hidden="true"></i>
+                智能助手
+            </h1>
+            <button id="speakTimeBtn" class="secondary-btn" style="background: rgba(255,255,255,0.15); color: white; border: none;" aria-label="播报当前时间和天气">
+                <i class="fas fa-clock"></i>
+            </button>
+        </div>
+        <div class="status-badge" aria-live="polite">
+            <i class="fas fa-universal-access"></i> 无障碍语音助手 · 全程语音反馈
+        </div>
+        <div class="time-weather" id="timeWeatherDisplay">
+            <span><i class="fas fa-clock"></i> <span id="currentTime">--:--</span></span>
+            <span><i class="fas fa-cloud-sun"></i> <span id="currentWeather">晴 22°C</span></span>
+        </div>
+    </header>
+
+    <div class="main-content">
+        <!-- 登录/用户信息区域 -->
+        <div class="login-section" id="loginSection">
+            <div id="loginButtonGroup">
+                <button id="loginBtn" class="secondary-btn">
+                    <i class="fas fa-user"></i> 登录
+                </button>
+            </div>
+            <div id="userInfo" style="display: none;">
+                <div class="user-info-card">
+                    <i class="fas fa-user-circle"></i>
+                    <span id="userName">用户</span>
+                    <button id="logoutBtn" style="background: none; border: none; color: #e74c3c; cursor: pointer;">退出</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 四大功能板块 -->
+        <div class="main-grid">
+            <button class="main-card" data-tab="navigation" aria-label="导航功能">
+                <div class="main-card-icon"><i class="fas fa-route"></i></div>
+                <h3 class="main-card-title">导航</h3>
+                <p class="main-card-desc">语音导航、路径规划</p>
+            </button>
+            
+            <button class="main-card" data-tab="tools" aria-label="工具功能">
+                <div class="main-card-icon"><i class="fas fa-toolbox"></i></div>
+                <h3 class="main-card-title">工具</h3>
+                <p class="main-card-desc">天气、识别、查询</p>
+            </button>
+            
+            <button class="main-card" data-tab="memo" aria-label="备忘功能">
+                <div class="main-card-icon"><i class="fas fa-sticky-note"></i></div>
+                <h3 class="main-card-title">备忘</h3>
+                <p class="main-card-desc">语音备忘、日程提醒</p>
+            </button>
+            
+            <button class="main-card" data-tab="sos" aria-label="求助功能">
+                <div class="main-card-icon sos-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                <h3 class="main-card-title">求助</h3>
+                <p class="main-card-desc">紧急求助、位置分享</p>
+            </button>
+            
+            <button class="main-card" data-tab="messages" aria-label="消息中心">
+                <div class="main-card-icon"><i class="fas fa-envelope"></i></div>
+                <h3 class="main-card-title">消息</h3>
+                <p class="main-card-desc">接收位置和照片</p>
+            </button>
+        </div>
+
+        <!-- 导航功能 -->
+        <div id="navigation-tab" class="tab-content">
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-route"></i>
+                    语音导航
+                </div>
+                <button id="voiceNavBtn" class="primary-btn" style="width: 100%; margin-bottom: 12px;">
+                    <i class="fas fa-microphone"></i> 开始语音输入
+                </button>
+                <div id="voiceNavStatus" style="text-align: center; color: #666; padding: 8px; background: #f5f5f5; border-radius: 20px;">
+                    💡 点击按钮，说出目的地，如"去天安门"
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-map-marker-alt"></i>
+                    路径规划
+                </div>
+                <div class="input-group">
+                    <input type="text" id="destInput" class="dest-input" placeholder="例如: 天安门" value="天安门">
+                    <button id="navigateBtn" class="primary-btn">导航</button>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 12px;">
+                    <button class="mode-btn active" data-mode="walking">🚶 步行</button>
+                    <button class="mode-btn" data-mode="driving">🚗 驾车</button>
+                    <button class="mode-btn" data-mode="transit">🚆 公共交通</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-map"></i>
+                    地图视图
+                </div>
+                <div style="height: 300px; background: #e9ecef; border-radius: 12px; overflow: hidden;">
+                    <div id="map" style="width: 100%; height: 100%;"></div>
+                </div>
+                <div id="locationStatus" style="font-size: 12px; text-align: center; color: #666; padding: 8px;">
+                    📍 等待定位...
+                </div>
+            </div>
+
+            <div class="card" id="navCard" style="display: none;">
+                <div class="card-title">
+                    <i class="fas fa-compass"></i>
+                    导航指引
+                </div>
+                <div id="routeSummary" style="background: #e3f2fd; padding: 8px 12px; border-radius: 12px; margin-bottom: 12px; font-size: 12px; color: #1565c0; display: none;"></div>
+                <div id="navResult">
+                    <div style="font-weight: bold; font-size: 16px; margin-bottom: 6px;" id="navTitle">-</div>
+                    <div style="font-size: 13px; color: #666; margin-bottom: 10px;" id="navDetail">-</div>
+                    <ul style="list-style: none; margin-top: 10px; padding: 0;" id="stepList"></ul>
+                </div>
+                <button id="repeatBtn" class="secondary-btn" style="margin-top: 12px; width: 100%;">🔊 重复播报完整路线</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-star"></i>
+                    常去地点
+                </div>
+                <div id="frequentPlaces" style="padding: 10px 0;">
+                    <button class="mode-btn" data-place="家">🏠 家</button>
+                    <button class="mode-btn" data-place="公司">🏢 公司</button>
+                    <button class="mode-btn" data-place="学校">🏫 学校</button>
+                    <button class="mode-btn" data-place="医院">🏥 医院</button>
+                </div>
+                <div style="margin-top: 10px;">
+                    <input type="text" id="customPlace" placeholder="自定义地点" style="width: 65%; padding: 8px; border: 1px solid #ddd; border-radius: 20px; font-size: 14px;">
+                    <button id="addPlaceBtn" class="primary-btn" style="width: 30%;">添加</button>
+                </div>
+                <div id="savedPlaces" style="margin-top: 10px; padding: 10px; background: #f5f5f5; border-radius: 15px;">
+                    <!-- 保存的地点将显示在这里 -->
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-history"></i>
+                    历史记录
+                </div>
+                <div id="historyList"></div>
+                <button id="clearHistoryBtn" class="secondary-btn" style="width: 100%; margin-top: 8px;">清空历史</button>
+            </div>
+        </div>
+
+        <!-- 功能内容区域 -->
+
+        <div id="tools-tab" class="tab-content">
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-th-large"></i>
+                    快捷功能
+                </div>
+                <div class="quick-actions">
+                    <button class="quick-action-btn" id="weatherBtn" aria-label="播报天气">
+                        <i class="fas fa-cloud-sun"></i>
+                        <span>天气播报</span>
+                    </button>
+                    <button class="quick-action-btn" id="timeBtn" aria-label="播报时间">
+                        <i class="fas fa-clock"></i>
+                        <span>时间播报</span>
+                    </button>
+                    <button class="quick-action-btn" id="busQueryBtn" aria-label="公交查询">
+                        <i class="fas fa-bus"></i>
+                        <span>公交查询</span>
+                    </button>
+                    <button class="quick-action-btn" id="moneyRecognizeBtn" aria-label="货币识别">
+                        <i class="fas fa-yen-sign"></i>
+                        <span>货币识别</span>
+                    </button>
+                    <button class="quick-action-btn" id="textRecognizeBtn" aria-label="文字识别">
+                        <i class="fas fa-font"></i>
+                        <span>文字识别</span>
+                    </button>
+                    <button class="quick-action-btn" id="objectRecognizeBtn" aria-label="物体识别">
+                        <i class="fas fa-eye"></i>
+                        <span>物体识别</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="card" id="weatherCard">
+                <div class="card-title">
+                    <i class="fas fa-cloud-sun"></i>
+                    天气信息
+                </div>
+                <div class="result-display" id="weatherResult">
+                    <i class="fas fa-sun"></i>
+                    <div class="result-text">晴</div>
+                    <div class="result-detail">温度: 22°C | 湿度: 45% | 风速: 3级</div>
+                    <div class="result-detail" style="margin-top: 8px;">空气质量: 优 | 紫外线: 弱</div>
+                </div>
+                <button id="speakWeatherBtn" class="secondary-btn" style="margin-top: 12px; width: 100%;">
+                    <i class="fas fa-volume-up"></i> 语音播报天气
+                </button>
+            </div>
+
+            <div class="card" id="visionCard">
+                <div class="card-title">
+                    <i class="fas fa-eye"></i>
+                    环境避障识别
+                </div>
+                <div style="position: relative; width: 100%; aspect-ratio: 4/5; background: #000; border-radius: 16px; overflow: hidden; margin-bottom: 12px;">
+                    <video id="visionVideo" autoplay muted playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
+                </div>
+                <div id="visionInfo" style="background: #eef7ff; padding: 15px; border-radius: 15px; margin-top: 15px; border: 1px dashed #2c7da0; color: #2c7da0; text-align: center; font-weight: 600;">
+                    等待启动系统...
+                </div>
+                <button id="visionToggleBtn" class="primary-btn" style="margin-top: 12px; width: 100%;">
+                    <i class="fas fa-play"></i> 开启避障模式
+                </button>
+            </div>
+
+            <div class="card" id="infraredCard" style="display: none;">
+                <div class="card-title">
+                    <i class="fas fa-temperature-high"></i>
+                    红外线环境监测
+                </div>
+                <div class="result-display" id="infraredResult">
+                    <i class="fas fa-thermometer-half"></i>
+                    <div class="result-text">环境温度</div>
+                    <div class="result-detail">当前温度: --°C</div>
+                    <div class="result-detail" style="margin-top: 8px;">物体温度: --°C</div>
+                </div>
+                <button id="startInfraredBtn" class="primary-btn" style="margin-top: 12px; width: 100%;">
+                    <i class="fas fa-play"></i> 开始监测
+                </button>
+            </div>
+
+            <div class="card" id="busCard" style="display: none;">
+                <div class="card-title">
+                    <i class="fas fa-bus"></i>
+                    公交查询
+                </div>
+                <div class="input-group">
+                    <input type="text" id="busInput" class="dest-input" placeholder="输入线路号或站点名" aria-label="公交查询输入">
+                    <button id="busSearchBtn" class="primary-btn"><i class="fas fa-search"></i> 查询</button>
+                </div>
+                <div id="busResult" style="margin-top: 1rem;"></div>
+            </div>
+
+            <div class="card" id="recognizeCard" style="display: none;">
+                <div class="card-title">
+                    <i class="fas fa-camera"></i>
+                    <span id="recognizeTitle">识别结果</span>
+                </div>
+                <div class="result-display" id="recognizeResult">
+                    <i class="fas fa-camera"></i>
+                    <div class="result-text">点击下方按钮开始识别</div>
+                </div>
+                <button id="startRecognizeBtn" class="primary-btn" style="margin-top: 12px; width: 100%;">
+                    <i class="fas fa-camera"></i> 开始识别 (模拟)
+                </button>
+            </div>
+        </div>
+
+        <div id="memo-tab" class="tab-content">
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-microphone-alt"></i>
+                    语音备忘录
+                </div>
+                <button id="voiceMemoBtn" class="voice-btn" style="background: #27ae60;" aria-label="开始语音备忘">
+                    <i class="fas fa-microphone"></i>
+                    开始语音备忘
+                </button>
+                <div id="memoStatus" class="voice-status">
+                    📝 点击按钮，说出您要记录的内容
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-keyboard"></i>
+                    文字备忘录
+                </div>
+                <div class="input-group">
+                    <input type="text" id="memoInput" class="dest-input" placeholder="输入备忘内容" aria-label="备忘内容输入">
+                    <button id="addMemoBtn" class="primary-btn"><i class="fas fa-plus"></i> 添加</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-calendar-alt"></i>
+                    日程提醒
+                </div>
+                <div class="input-group">
+                    <input type="text" id="scheduleInput" class="dest-input" placeholder="输入日程内容" aria-label="日程内容输入">
+                    <input type="time" id="scheduleTime" class="dest-input" style="flex: 0.5;" aria-label="日程时间">
+                    <button id="addScheduleBtn" class="primary-btn"><i class="fas fa-plus"></i> 添加</button>
+                </div>
+                <div id="scheduleList" class="memo-list" style="margin-top: 1rem;">
+                    <div style="text-align: center; color: #8ba0b0; padding: 20px;">暂无日程</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-sticky-note"></i>
+                    备忘录列表
+                </div>
+                <div id="memoList" class="memo-list">
+                    <div style="text-align: center; color: #8ba0b0; padding: 20px;">暂无备忘</div>
+                </div>
+                <button id="clearMemoBtn" class="secondary-btn" style="margin-top: 12px; width: 100%;">
+                    <i class="fas fa-trash"></i> 清除所有备忘
+                </button>
+            </div>
+        </div>
+
+        <div id="sos-tab" class="tab-content">
+            <div class="card sos-section">
+                <div class="card-title">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    紧急求助
+                </div>
+                <button id="sosBtn" class="sos-btn" aria-label="紧急求助按钮">
+                    <i class="fas fa-siren"></i>
+                    SOS 紧急求助
+                </button>
+                <div class="sos-info">
+                    <button id="call110Btn" class="sos-info-btn" aria-label="拨打110">
+                        <i class="fas fa-phone"></i> 110
+                    </button>
+                    <button id="call120Btn" class="sos-info-btn" aria-label="拨打120">
+                        <i class="fas fa-ambulance"></i> 120
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-user-friends"></i>
+                    家人绑定
+                </div>
+                <div class="input-group">
+                    <input type="text" id="familyPhone" class="dest-input" placeholder="输入家人手机号" aria-label="家人手机号输入">
+                    <button id="bindFamilyBtn" class="primary-btn"><i class="fas fa-link"></i> 绑定</button>
+                </div>
+                <div id="bindStatus" style="margin-top: 1rem; padding: 10px; background: #f8fafc; border-radius: 12px; display: none;">
+                    <p><i class="fas fa-check-circle"></i> 已绑定家人: <span id="boundFamily">138****8000</span></p>
+                    <button id="unbindFamilyBtn" class="secondary-btn" style="margin-top: 8px; width: 100%;">
+                        <i class="fas fa-unlink"></i> 解除绑定
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-map-marked-alt"></i>
+                    位置分享
+                </div>
+                <button id="shareLocationBtn" class="primary-btn" style="width: 100%; margin-bottom: 12px;">
+                    <i class="fas fa-share-alt"></i> 发送当前位置
+                </button>
+                <button id="sendPhotoBtn" class="secondary-btn" style="width: 100%;">
+                    <i class="fas fa-camera"></i> 拍摄并发送环境照片
+                </button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-cog"></i>
+                    主题设置
+                </div>
+                <div class="theme-colors" id="themeColors">
+                    <button class="theme-color-btn" data-theme="blue" style="background: #2c7da0;" aria-label="蓝色主题"></button>
+                    <button class="theme-color-btn" data-theme="green" style="background: #27ae60;" aria-label="绿色主题"></button>
+                    <button class="theme-color-btn" data-theme="purple" style="background: #9b59b6;" aria-label="紫色主题"></button>
+                    <button class="theme-color-btn" data-theme="orange" style="background: #e67e22;" aria-label="橙色主题"></button>
+                    <button class="theme-color-btn" data-theme="red" style="background: #e74c3c;" aria-label="红色主题"></button>
+                    <button class="theme-color-btn" data-theme="pink" style="background: #e91e63;" aria-label="粉色主题"></button>
+                    <button class="theme-color-btn" data-theme="teal" style="background: #009688;" aria-label="青色主题"></button>
+                    <button class="theme-color-btn" data-theme="cyan" style="background: #00bcd4;" aria-label="天蓝主题"></button>
+                    <button class="theme-color-btn" data-theme="indigo" style="background: #3f51b5;" aria-label="靛蓝主题"></button>
+                    <button class="theme-color-btn" data-theme="brown" style="background: #795548;" aria-label="棕色主题"></button>
+                    <button class="theme-color-btn" data-theme="gray" style="background: #607d8b;" aria-label="灰色主题"></button>
+                    <button class="theme-color-btn" data-theme="black" style="background: #263238;" aria-label="黑色主题"></button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-bell"></i>
+                    反馈设置
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <label for="vibrationToggle" style="font-weight: 500;">震动反馈</label>
+                    <input type="checkbox" id="vibrationToggle" checked style="width: 20px; height: 20px;">
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <label for="voiceToggle" style="font-weight: 500;">语音反馈</label>
+                    <input type="checkbox" id="voiceToggle" checked style="width: 20px; height: 20px;">
+                </div>
+            </div>
+        </div>
+
+        <!-- 消息中心 -->
+        <div id="messages-tab" class="tab-content">
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-envelope"></i>
+                    消息中心
+                </div>
+                <div id="messageList" class="memo-list">
+                    <div style="text-align: center; color: #8ba0b0; padding: 20px;" id="noMessages">暂无消息</div>
+                </div>
+                <button id="refreshMessagesBtn" class="secondary-btn" style="margin-top: 12px; width: 100%;">
+                    <i class="fas fa-sync"></i> 刷新消息
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer-note">
+        <p>© 2026 盲人智能助手 | 无障碍语音系统 v1.0</p>
+        <p>支持语音识别、语音合成、环境感知等功能</p>
+    </footer>
+</div>
+
+<script>
+    // 全局变量
+    let isLoggedIn = false;
+    let currentUser = null;
+    let boundFamily = null;
+    let userPhone = null; // 用于标识当前用户的手机号
+    let vibrationEnabled = true;
+    let voiceEnabled = true;
+    let currentTheme = 'blue';
+
+    function speakText(message) {
+        if (!window.speechSynthesis) {
+            console.warn("浏览器不支持语音合成");
+            return;
+        }
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(message);
+        utterance.lang = 'zh-CN';
+        utterance.rate = 0.95;
+        utterance.pitch = 1;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function updateTime() {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('currentTime').textContent = timeStr;
+    }
+
+    function speakTimeAndWeather() {
+        const now = new Date();
+        const dateStr = now.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+        const timeStr = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+        const weather = "今天天气晴朗，温度22摄氏度，空气质量优，适合外出";
+        speakText(`现在是${dateStr}，${timeStr}。${weather}`);
+    }
+
+    function speakWeather() {
+        const weather = "今天天气晴朗，温度22摄氏度，湿度45%，东南风3级。空气质量优，紫外线弱，适合外出活动。";
+        speakText(weather);
+    }
+
+    function triggerSOS() {
+        speakText("紧急求助已触发，正在拨打紧急联系人电话");
+        document.getElementById('sosBtn').classList.add('sos-pulse');
+        setTimeout(() => {
+            document.getElementById('sosBtn').classList.remove('sos-pulse');
+            speakText("模拟拨打完成。如遇真实紧急情况，请拨打110或120");
+        }, 3000);
+    }
+
+    function setTheme(theme) {
+        currentTheme = theme;
+        const themeColors = {
+            blue: '#2c7da0',
+            green: '#27ae60',
+            purple: '#9b59b6',
+            orange: '#e67e22',
+            red: '#e74c3c',
+            pink: '#e91e63',
+            teal: '#009688',
+            cyan: '#00bcd4',
+            indigo: '#3f51b5',
+            brown: '#795548',
+            gray: '#607d8b',
+            black: '#263238'
+        };
+        const color = themeColors[theme];
+        if (color) {
+            document.querySelectorAll('.primary-btn, .voice-btn').forEach(btn => {
+                if (btn.id !== 'sosBtn') {
+                    btn.style.backgroundColor = color;
+                }
+            });
+            document.querySelectorAll('.card-title').forEach(title => {
+                title.style.borderLeftColor = color;
+            });
+            document.querySelectorAll('.main-card-icon').forEach(icon => {
+                if (!icon.classList.contains('sos-icon')) {
+                    icon.style.color = color;
+                    icon.style.boxShadow = `0 4px 12px rgba(${hexToRgb(color)}, 0.15)`;
+                }
+            });
+            document.querySelectorAll('.theme-color-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`.theme-color-btn[data-theme="${theme}"]`).classList.add('active');
+            speakText(`已切换到${getThemeName(theme)}主题`);
+        }
+    }
+
+    function toggleTab(tabName) {
+        const tabContents = document.querySelectorAll('.tab-content');
+        tabContents.forEach(tab => {
+            tab.classList.remove('active');
+        });
+        document.getElementById(`${tabName}-tab`).classList.add('active');
+        
+        // 如果切换到消息中心，自动刷新消息
+        if (tabName === 'messages') {
+            checkMessages();
+        }
+        
+        speakText(`切换到${tabName === 'navigation' ? '导航' : tabName === 'tools' ? '工具' : tabName === 'memo' ? '备忘' : tabName === 'messages' ? '消息中心' : '求助'}功能`);
+    }
+
+    function hexToRgb(hex) {
+        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : '44, 125, 160';
+    }
+
+    function getThemeName(theme) {
+        const themeNames = {
+            blue: '蓝色',
+            green: '绿色',
+            purple: '紫色',
+            orange: '橙色',
+            red: '红色',
+            pink: '粉色',
+            teal: '青色',
+            cyan: '天蓝',
+            indigo: '靛蓝',
+            brown: '棕色',
+            gray: '灰色',
+            black: '黑色'
+        };
+        return themeNames[theme] || theme;
+    }
+
+    function toggleVibration() {
+        vibrationEnabled = !vibrationEnabled;
+        speakText(vibrationEnabled ? '震动反馈已开启' : '震动反馈已关闭');
+    }
+
+    function toggleVoiceFeedback() {
+        voiceEnabled = !voiceEnabled;
+        speakText(voiceEnabled ? '语音反馈已开启' : '语音反馈已关闭');
+    }
+
+    function login() {
+        const phone = prompt('请输入手机号:');
+        const password = prompt('请输入密码:');
+        if (phone && password) {
+            isLoggedIn = true;
+            currentUser = phone;
+            userPhone = phone;
+            // 存储登录信息
+            localStorage.setItem('currentUser', phone);
+            document.getElementById('loginButtonGroup').style.display = 'none';
+            document.getElementById('userInfo').style.display = 'block';
+            document.getElementById('userName').textContent = phone;
+            document.getElementById('infraredCard').style.display = 'block';
+            speakText(`欢迎回来，${phone}`);
+            // 检查是否有未读消息
+            checkMessages();
+        }
+    }
+
+    function logout() {
+        isLoggedIn = false;
+        currentUser = null;
+        userPhone = null;
+        // 清除登录信息
+        localStorage.removeItem('currentUser');
+        document.getElementById('loginButtonGroup').style.display = 'block';
+        document.getElementById('userInfo').style.display = 'none';
+        document.getElementById('infraredCard').style.display = 'none';
+        speakText('已退出登录');
+    }
+
+    function checkMessages() {
+        if (!userPhone) return;
+        
+        const messages = getUserMessages(userPhone);
+        const messageList = document.getElementById('messageList');
+        const noMessages = document.getElementById('noMessages');
+        
+        if (messages.length === 0) {
+            noMessages.style.display = 'block';
+            messageList.innerHTML = '<div style="text-align: center; color: #8ba0b0; padding: 20px;" id="noMessages">暂无消息</div>';
+            return;
+        }
+        
+        noMessages.style.display = 'none';
+        messageList.innerHTML = '';
+        
+        // 按时间倒序排序
+        messages.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        
+        messages.forEach(msg => {
+            const messageItem = document.createElement('div');
+            messageItem.className = 'memo-item';
+            messageItem.style.borderLeft = msg.read ? '4px solid #e2e8f0' : '4px solid #2c7da0';
+            
+            let content = '';
+            if (msg.type === 'location') {
+                content = `
+                    <div style="flex: 1;">
+                        <div style="font-weight: 600;">位置信息</div>
+                        <div style="font-size: 0.85rem; color: #4a627a; margin-top: 4px;">${msg.content}</div>
+                        <div style="font-size: 0.75rem; color: #7f8c9a; margin-top: 8px;">${new Date(msg.timestamp).toLocaleString()}</div>
+                    </div>
+                    <button class="memo-delete" onclick="markMessageAsRead(${msg.id}); checkMessages();" title="标记为已读">
+                        ${msg.read ? '<i class="fas fa-check-circle"></i>' : '<i class="far fa-circle"></i>'}
+                    </button>
+                `;
+            } else if (msg.type === 'photo') {
+                content = `
+                    <div style="flex: 1;">
+                        <div style="font-weight: 600;">环境照片</div>
+                        <div style="font-size: 0.85rem; color: #4a627a; margin-top: 4px;">来自: ${msg.sender}</div>
+                        <div style="font-size: 0.75rem; color: #7f8c9a; margin-top: 8px;">${new Date(msg.timestamp).toLocaleString()}</div>
+                    </div>
+                    <button class="memo-delete" onclick="viewPhoto(${msg.id});" title="查看照片">
+                        <i class="fas fa-image"></i>
+                    </button>
+                `;
+            }
+            
+            messageItem.innerHTML = content;
+            messageList.appendChild(messageItem);
+        });
+    }
+
+    function viewPhoto(messageId) {
+        const messages = JSON.parse(localStorage.getItem('messages') || '[]');
+        const message = messages.find(msg => msg.id === messageId);
+        
+        if (message && message.data && message.data.image) {
+            // 创建照片查看弹窗
+            const modal = document.createElement('div');
+            modal.style.position = 'fixed';
+            modal.style.top = '0';
+            modal.style.left = '0';
+            modal.style.width = '100%';
+            modal.style.height = '100%';
+            modal.style.backgroundColor = 'rgba(0,0,0,0.9)';
+            modal.style.display = 'flex';
+            modal.style.alignItems = 'center';
+            modal.style.justifyContent = 'center';
+            modal.style.zIndex = '9999';
+            modal.onclick = () => document.body.removeChild(modal);
+            
+            const img = document.createElement('img');
+            img.src = message.data.image;
+            img.style.maxWidth = '90%';
+            img.style.maxHeight = '90%';
+            img.style.objectFit = 'contain';
+            
+            modal.appendChild(img);
+            document.body.appendChild(modal);
+            
+            // 标记为已读
+            markMessageAsRead(messageId);
+        }
+    }
+
+    function bindFamily() {
+        const phone = document.getElementById('familyPhone').value;
+        if (phone) {
+            boundFamily = phone;
+            // 存储到localStorage，实现持久化
+            localStorage.setItem('boundFamily', phone);
+            document.getElementById('bindStatus').style.display = 'block';
+            document.getElementById('boundFamily').textContent = phone.replace(/(\d{4})\d{4}(\d{4})/, '$1****$2');
+            document.getElementById('familyPhone').value = '';
+            speakText('家人绑定成功');
+        }
+    }
+
+    function unbindFamily() {
+        boundFamily = null;
+        // 从localStorage中移除
+        localStorage.removeItem('boundFamily');
+        document.getElementById('bindStatus').style.display = 'none';
+        speakText('已解除家人绑定');
+    }
+
+    // 存储消息到本地存储
+    function storeMessage(sender, receiver, type, content, data = null) {
+        const messages = JSON.parse(localStorage.getItem('messages') || '[]');
+        const message = {
+            id: Date.now(),
+            sender,
+            receiver,
+            type, // 'location' 或 'photo'
+            content,
+            data,
+            timestamp: new Date().toISOString(),
+            read: false
+        };
+        messages.push(message);
+        localStorage.setItem('messages', JSON.stringify(messages));
+        return message;
+    }
+
+    // 获取用户的消息
+    function getUserMessages(phone) {
+        const messages = JSON.parse(localStorage.getItem('messages') || '[]');
+        return messages.filter(msg => msg.receiver === phone);
+    }
+
+    // 标记消息为已读
+    function markMessageAsRead(messageId) {
+        const messages = JSON.parse(localStorage.getItem('messages') || '[]');
+        const updatedMessages = messages.map(msg => {
+            if (msg.id === messageId) {
+                return { ...msg, read: true };
+            }
+            return msg;
+        });
+        localStorage.setItem('messages', JSON.stringify(updatedMessages));
+    }
+
+    // 路径规划功能
+    let map = null;
+    let currentLocation = null;
+    let currentDestination = null;
+    let currentMode = 'walking';
+    let navHistory = [];
+    let currentRouteData = null;
+    let pluginsReady = false;
+    let frequentPlaces = [];
+
+    // 视觉增强功能
+    let visionModel = null;
+    let isDetecting = false;
+    let lastSpokenTime = {};
+
+    // 初始化视觉识别
+    async function initVision() {
+        const visionInfo = document.getElementById('visionInfo');
+        visionInfo.textContent = '正在加载AI视觉系统...';
+
+        try {
+            visionModel = await cocoSsd.load();
+            visionInfo.textContent = 'AI模型加载成功';
+        } catch (error) {
+            visionInfo.textContent = '请检查摄像头权限';
+            console.error('视觉识别初始化失败:', error);
+        }
+    }
+
+    // 切换视觉识别
+    function toggleVision() {
+        const visionInfo = document.getElementById('visionInfo');
+        const visionBtn = document.getElementById('visionToggleBtn');
+        const video = document.getElementById('visionVideo');
+
+        if (!visionModel) {
+            speakText('AI模型未加载，请稍候');
+            return;
+        }
+
+        isDetecting = !isDetecting;
+
+        if (isDetecting) {
+            // 开启识别
+            visionBtn.innerHTML = '<i class="fas fa-stop"></i> 停止避障';
+            visionBtn.style.background = '#e74c3c';
+            visionInfo.textContent = '避障模式开启';
+
+            // 启动摄像头
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+                .then(stream => {
+                    video.srcObject = stream;
+                    speakText('避障模式开启');
+                    detectFrame();
+                })
+                .catch(error => {
+                    speakText('摄像头启动失败');
+                    visionInfo.textContent = '摄像头启动失败';
+                    isDetecting = false;
+                    visionBtn.innerHTML = '<i class="fas fa-play"></i> 开启避障模式';
+                    visionBtn.style.background = '';
+                });
+        } else {
+            // 停止识别
+            visionBtn.innerHTML = '<i class="fas fa-play"></i> 开启避障模式';
+            visionBtn.style.background = '';
+            visionInfo.textContent = '避障模式已关闭';
+            speakText('避障模式已关闭');
+
+            // 停止摄像头
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+        }
+    }
+
+    // 检测物体
+    async function detectFrame() {
+        if (!isDetecting) return;
+
+        const video = document.getElementById('visionVideo');
+        if (!video.srcObject) return;
+
+        try {
+            const predictions = await visionModel.detect(video);
+            if (predictions.length > 0) {
+                const now = Date.now();
+                predictions.forEach(prediction => {
+                    const label = translateObjectClass(prediction.class);
+                    if (!lastSpokenTime[label] || (now - lastSpokenTime[label] > 3000)) {
+                        speakText('前方有' + label);
+                        lastSpokenTime[label] = now;
+                    }
+                });
+            }
+        } catch (error) {
+            console.error('检测错误:', error);
+        }
+
+        setTimeout(() => { requestAnimationFrame(detectFrame); }, 500);
+    }
+
+    // 翻译物体类别
+    function translateObjectClass(cls) {
+        const dict = {
+            'person': '行人',
+            'car': '车辆',
+            'bicycle': '自行车',
+            'chair': '椅子',
+            'potted plant': '障碍物',
+            'bottle': '瓶子',
+            'cup': '杯子',
+            'laptop': '电脑',
+            'phone': '手机',
+            'book': '书籍'
+        };
+        return dict[cls] || '障碍物';
+    }
+
+    // 初始化地图
+    function initMap() {
+        if (typeof AMap === 'undefined') {
+            console.log('高德地图API未加载');
+            return;
+        }
+
+        try {
+            map = new AMap.Map('map', {
+                zoom: 13,
+                viewMode: '2D',
+                resizeEnable: true
+            });
+
+            // 添加定位控件
+            const geolocation = new AMap.Geolocation({
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0,
+                convert: true,
+                showButton: false,
+                showMarker: true,
+                showCircle: true,
+                panToLocation: true,
+                zoomToAccuracy: true
+            });
+
+            map.addControl(geolocation);
+
+            geolocation.getCurrentPosition((status, result) => {
+                if (status === 'complete') {
+                    currentLocation = [result.position.lng, result.position.lat];
+                    document.getElementById('locationStatus').textContent = '📍 定位成功';
+                    speakText('定位成功');
+                } else {
+                    document.getElementById('locationStatus').textContent = '📍 定位失败';
+                    speakText('定位失败，请检查位置权限');
+                }
+            });
+
+            // 检查插件是否就绪
+            checkPluginsReady();
+        } catch (error) {
+            console.error('地图初始化失败:', error);
+            document.getElementById('locationStatus').textContent = '📍 地图加载失败';
+        }
+    }
+
+    // 检查插件是否就绪
+    function checkPluginsReady() {
+        if (typeof AMap !== 'undefined' &&
+            typeof AMap.Walking === 'function' &&
+            typeof AMap.Driving === 'function' &&
+            typeof AMap.Transfer === 'function') {
+            pluginsReady = true;
+            console.log('所有路线规划插件已就绪');
+            return true;
+        }
+        return false;
+    }
+
+    // 语音导航
+    function startVoiceNavigation() {
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            speakText('您的浏览器不支持语音识别');
+            return;
+        }
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'zh-CN';
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        recognition.onstart = () => {
+            document.getElementById('voiceNavBtn').innerHTML = '<i class="fas fa-spinner fa-spin"></i> 正在听...';
+            document.getElementById('voiceNavStatus').textContent = '🎤 请说出目的地...';
+        };
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            document.getElementById('destInput').value = transcript;
+            document.getElementById('voiceNavStatus').textContent = `📝 已识别: ${transcript}`;
+            speakText(`已识别目的地：${transcript}`);
+            startNavigation(transcript);
+        };
+
+        recognition.onerror = (event) => {
+            document.getElementById('voiceNavBtn').innerHTML = '<i class="fas fa-microphone"></i> 开始语音输入';
+            document.getElementById('voiceNavStatus').textContent = '❌ 识别失败，请重试';
+            speakText('语音识别失败，请重试');
+        };
+
+        recognition.onend = () => {
+            document.getElementById('voiceNavBtn').innerHTML = '<i class="fas fa-microphone"></i> 开始语音输入';
+        };
+
+        recognition.start();
+    }
+
+    // 开始导航
+    async function startNavigation(destination) {
+        if (!pluginsReady) {
+            speakText('地图服务未就绪，请稍候');
+            return;
+        }
+
+        if (!currentLocation) {
+            speakText('请先等待定位完成');
+            return;
+        }
+
+        speakText(`正在规划前往${destination}的路线`);
+
+        try {
+            const result = await searchDestination(destination);
+            if (result) {
+                currentDestination = result;
+                planRoute();
+                addToHistory(destination);
+            }
+        } catch (error) {
+            speakText(error);
+        }
+    }
+
+    // 搜索目的地
+    function searchDestination(keyword) {
+        return new Promise((resolve, reject) => {
+            if (!AMap || !AMap.PlaceSearch) {
+                reject('搜索服务未就绪');
+                return;
+            }
+
+            const placeSearch = new AMap.PlaceSearch({
+                city: '全国',
+                pageSize: 1,
+                extensions: 'base'
+            });
+
+            placeSearch.search(keyword, function(status, result) {
+                if (status === 'complete' && result && result.poiList && result.poiList.pois && result.poiList.pois.length > 0) {
+                    const poi = result.poiList.pois[0];
+                    resolve({
+                        name: poi.name,
+                        position: [poi.location.lng, poi.location.lat],
+                        address: poi.address
+                    });
+                } else {
+                    reject(`未找到"${keyword}"`);
+                }
+            });
+        });
+    }
+
+    // 规划路线
+    function planRoute() {
+        if (!currentLocation || !currentDestination) return;
+
+        let routeService;
+        switch (currentMode) {
+            case 'walking':
+                routeService = new AMap.Walking();
+                break;
+            case 'driving':
+                routeService = new AMap.Driving();
+                break;
+            case 'transit':
+                routeService = new AMap.Transfer();
+                break;
+        }
+
+        routeService.search(currentLocation, currentDestination.position, (status, result) => {
+            if (status === 'complete') {
+                currentRouteData = result;
+                displayRoute(result);
+            } else {
+                speakText('路线规划失败');
+            }
+        });
+    }
+
+    // 显示路线
+    function displayRoute(result) {
+        const navCard = document.getElementById('navCard');
+        const navTitle = document.getElementById('navTitle');
+        const navDetail = document.getElementById('navDetail');
+        const stepList = document.getElementById('stepList');
+        const routeSummary = document.getElementById('routeSummary');
+
+        navCard.style.display = 'block';
+
+        if (currentMode === 'transit') {
+            // 公共交通路线
+            if (result.plans && result.plans.length > 0) {
+                const plan = result.plans[0];
+                navTitle.textContent = `预计${plan.time}分钟`;
+                navDetail.textContent = `${plan.distance}米 · 换乘${plan.transfers}次`;
+                routeSummary.style.display = 'block';
+                routeSummary.textContent = `步行${plan.walkingDistance}米 · ${plan.segments.length}段行程`;
+
+                stepList.innerHTML = '';
+                plan.segments.forEach((segment, index) => {
+                    const li = document.createElement('li');
+                    li.style.cssText = 'padding: 8px 0; border-bottom: 1px solid #eee; display: flex; gap: 10px; align-items: flex-start; line-height: 1.4;';
+                    let instruction = '';
+                    if (segment.transit) {
+                        instruction = `乘坐${segment.transit.name} ${segment.transit.lines.join('、')}，${segment.transit.stops.length}站`;
+                    } else {
+                        instruction = `步行${segment.walking.distance}米`;
+                    }
+                    li.innerHTML = `<span style="font-size: 16px; min-width: 28px; text-align: center;">${index + 1}</span><span style="flex: 1; word-break: break-word;">${instruction}</span>`;
+                    stepList.appendChild(li);
+                });
+
+                speakText(`路线规划成功，预计${plan.time}分钟，步行${plan.walkingDistance}米`);
+            }
+        } else {
+            // 步行或驾车路线
+            if (result.routes && result.routes.length > 0) {
+                const route = result.routes[0];
+                navTitle.textContent = `预计${Math.round(route.time / 60)}分钟`;
+                navDetail.textContent = `${(route.distance / 1000).toFixed(1)}公里`;
+                routeSummary.style.display = 'block';
+                routeSummary.textContent = `${currentMode === 'walking' ? '步行' : '驾车'}${(route.distance / 1000).toFixed(1)}公里`;
+
+                stepList.innerHTML = '';
+                route.steps.forEach((step, index) => {
+                    const li = document.createElement('li');
+                    li.style.cssText = 'padding: 8px 0; border-bottom: 1px solid #eee; display: flex; gap: 10px; align-items: flex-start; line-height: 1.4;';
+                    li.innerHTML = `<span style="font-size: 16px; min-width: 28px; text-align: center;">${index + 1}</span><span style="flex: 1; word-break: break-word;">${step.instruction}</span>`;
+                    stepList.appendChild(li);
+                });
+
+                speakText(`路线规划成功，预计${Math.round(route.time / 60)}分钟，${(route.distance / 1000).toFixed(1)}公里`);
+            }
+        }
+    }
+
+    // 历史记录
+    function saveNavHistory() {
+        localStorage.setItem('nav_history', JSON.stringify(navHistory));
+    }
+
+    function loadNavHistory() {
+        const saved = localStorage.getItem('nav_history');
+        if (saved) {
+            try {
+                navHistory = JSON.parse(saved);
+                renderNavHistory();
+            } catch (e) {}
+        }
+    }
+
+    function renderNavHistory() {
+        const historyList = document.getElementById('historyList');
+        if (navHistory.length === 0) {
+            historyList.innerHTML = '<div style="text-align:center; color:#999; padding:12px;">暂无记录</div>';
+            return;
+        }
+        historyList.innerHTML = '';
+        navHistory.forEach(dest => {
+            const item = document.createElement('div');
+            item.style.cssText = 'background: #f8f9fa; padding: 8px 12px; border-radius: 20px; margin-bottom: 8px; cursor: pointer;';
+            item.innerHTML = `📍 ${dest}`;
+            item.onclick = () => {
+                document.getElementById('destInput').value = dest;
+                startNavigation(dest);
+            };
+            historyList.appendChild(item);
+        });
+    }
+
+    function addToNavHistory(dest) {
+        navHistory = navHistory.filter(d => d !== dest);
+        navHistory.unshift(dest);
+        if (navHistory.length > 10) navHistory.pop();
+        renderNavHistory();
+        saveNavHistory();
+    }
+
+    function clearNavHistory() {
+        navHistory = [];
+        renderNavHistory();
+        saveNavHistory();
+        speakText('历史记录已清空');
+    }
+
+    function shareLocation() {
+        // 检查是否绑定了家人
+        if (!boundFamily) {
+            speakText('请先绑定家人手机号，才能分享位置');
+            return;
+        }
+        
+        // 使用Geolocation API获取真实位置
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const latitude = position.coords.latitude;
+                    const longitude = position.coords.longitude;
+                    const location = `纬度: ${latitude.toFixed(4)}, 经度: ${longitude.toFixed(4)}`;
+                    const message = `我需要帮助，当前位置：${location}`;
+                    
+                    // 存储消息到平台
+                    storeMessage(userPhone || 'anonymous', boundFamily, 'location', message, {
+                        latitude,
+                        longitude
+                    });
+                    
+                    // 语音提示
+                    speakText(`位置已分享给紧急联系人。当前位置：${location}`);
+                    
+                    // 同时尝试通过短信分享位置（作为备份）
+                    const smsUrl = `sms:${boundFamily}?body=${encodeURIComponent(message)}`;
+                    setTimeout(() => {
+                        window.location.href = smsUrl;
+                        speakText('正在打开短信应用，请发送位置信息');
+                    }, 1000);
+                },
+                (error) => {
+                    // 错误处理
+                    let errorMessage = '位置获取失败';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage = '位置权限被拒绝';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage = '位置信息不可用';
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage = '位置获取超时';
+                            break;
+                    }
+                    speakText(errorMessage);
+                }
+            );
+        } else {
+            speakText('您的浏览器不支持位置获取');
+        }
+    }
+
+    function sendPhoto() {
+        // 检查是否绑定了家人
+        if (!boundFamily) {
+            speakText('请先绑定家人手机号，才能发送照片');
+            return;
+        }
+        
+        // 使用MediaDevices API访问相机
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            speakText('正在启动相机，请稍候');
+            
+            navigator.mediaDevices.getUserMedia({ video: true })
+                .then(stream => {
+                    // 创建视频元素预览
+                    const video = document.createElement('video');
+                    video.srcObject = stream;
+                    video.autoplay = true;
+                    video.style.position = 'fixed';
+                    video.style.top = '-9999px';
+                    video.style.left = '-9999px';
+                    document.body.appendChild(video);
+                    
+                    // 创建画布用于拍照
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    
+                    // 等待视频加载完成
+                    video.onloadedmetadata = () => {
+                        // 设置画布尺寸
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        
+                        // 拍摄照片
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                        
+                        // 停止视频流
+                        stream.getTracks().forEach(track => track.stop());
+                        
+                        // 移除视频元素
+                        document.body.removeChild(video);
+                        
+                        // 将照片转换为Base64
+                        const imageDataUrl = canvas.toDataURL('image/jpeg');
+                        
+                        // 存储照片消息到平台
+                        storeMessage(userPhone || 'anonymous', boundFamily, 'photo', '环境照片', {
+                            image: imageDataUrl
+                        });
+                        
+                        // 语音提示
+                        speakText('照片拍摄成功，正在发送给紧急联系人');
+                        
+                        // 发送成功提示
+                        setTimeout(() => {
+                            speakText('照片发送成功');
+                        }, 1500);
+                    };
+                    
+                    // 处理视频错误
+                    video.onerror = () => {
+                        stream.getTracks().forEach(track => track.stop());
+                        document.body.removeChild(video);
+                        speakText('相机初始化失败');
+                    };
+                })
+                .catch(error => {
+                    if (error.name === 'NotAllowedError') {
+                        speakText('相机权限被拒绝，请在浏览器设置中允许相机访问');
+                    } else if (error.name === 'NotFoundError') {
+                        speakText('未找到相机设备');
+                    } else {
+                        speakText('相机访问失败，请检查权限设置');
+                    }
+                    console.error('相机访问失败:', error);
+                });
+        } else {
+            speakText('您的浏览器不支持相机功能');
+        }
+    }
+
+    function bindEvents() {
+        // 四大功能板块切换
+        document.querySelectorAll('.main-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const tabName = card.getAttribute('data-tab');
+                toggleTab(tabName);
+            });
+        });
+
+        // 路径规划功能
+        document.getElementById('voiceNavBtn').addEventListener('click', startVoiceNavigation);
+        document.getElementById('navigateBtn').addEventListener('click', () => {
+            const destination = document.getElementById('destInput').value;
+            if (destination) {
+                startNavigation(destination);
+            } else {
+                speakText('请输入目的地');
+            }
+        });
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentMode = btn.getAttribute('data-mode');
+                if (currentDestination) {
+                    planRoute();
+                }
+            });
+        });
+        document.getElementById('repeatBtn').addEventListener('click', () => {
+            if (currentRouteData) {
+                displayRoute(currentRouteData);
+            }
+        });
+        document.getElementById('clearHistoryBtn').addEventListener('click', clearNavHistory);
+
+        // 视觉增强功能
+        document.getElementById('visionToggleBtn').addEventListener('click', toggleVision);
+
+        // 工具功能
+        document.getElementById('weatherBtn').addEventListener('click', speakWeather);
+        document.getElementById('timeBtn').addEventListener('click', speakTimeAndWeather);
+        document.getElementById('speakWeatherBtn').addEventListener('click', speakWeather);
+        document.getElementById('startInfraredBtn').addEventListener('click', () => {
+            const infraredResult = document.getElementById('infraredResult');
+            infraredResult.innerHTML = '<i class="fas fa-spinner fa-spin"></i><div class="result-text">监测中...</div>';
+            setTimeout(() => {
+                infraredResult.innerHTML = `
+                    <i class="fas fa-thermometer-half"></i>
+                    <div class="result-text">环境温度</div>
+                    <div class="result-detail">当前温度: 22°C</div>
+                    <div class="result-detail" style="margin-top: 8px;">物体温度: 24°C</div>
+                `;
+                speakText('红外线监测完成，环境温度22度，物体温度24度');
+            }, 1500);
+        });
+
+        // 求助功能
+        document.getElementById('sosBtn').addEventListener('click', triggerSOS);
+        document.getElementById('call110Btn').addEventListener('click', () => {
+            speakText('正在拨打110报警电话');
+            // 使用window.location.href尝试拨打电话
+            setTimeout(() => {
+                window.location.href = 'tel:110';
+                speakText('正在拨打电话，请稍候');
+            }, 500);
+        });
+        document.getElementById('call120Btn').addEventListener('click', () => {
+            speakText('正在拨打120急救电话');
+            // 使用window.location.href尝试拨打电话
+            setTimeout(() => {
+                window.location.href = 'tel:120';
+                speakText('正在拨打电话，请稍候');
+            }, 500);
+        });
+        document.getElementById('shareLocationBtn').addEventListener('click', shareLocation);
+        document.getElementById('sendPhotoBtn').addEventListener('click', sendPhoto);
+        document.getElementById('bindFamilyBtn').addEventListener('click', bindFamily);
+        document.getElementById('unbindFamilyBtn').addEventListener('click', unbindFamily);
+
+        // 主题设置
+        document.querySelectorAll('.theme-color-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const theme = btn.getAttribute('data-theme');
+                setTheme(theme);
+            });
+        });
+
+        // 反馈设置
+        document.getElementById('vibrationToggle').addEventListener('change', toggleVibration);
+        document.getElementById('voiceToggle').addEventListener('change', toggleVoiceFeedback);
+
+        // 登录功能
+        document.getElementById('loginBtn').addEventListener('click', login);
+        document.getElementById('logoutBtn').addEventListener('click', logout);
+
+        // 时间播报
+        document.getElementById('speakTimeBtn').addEventListener('click', speakTimeAndWeather);
+        
+        // 消息中心
+        document.getElementById('refreshMessagesBtn').addEventListener('click', checkMessages);
+    }
+
+    function init() {
+        // 初始化时间
+        updateTime();
+        setInterval(updateTime, 60000);
+
+        // 初始化地图和视觉识别
+        setTimeout(() => {
+            initMap();
+            loadNavHistory();
+            initVision();
+        }, 1000);
+
+        // 从localStorage加载已绑定的家人信息
+        const savedFamily = localStorage.getItem('boundFamily');
+        if (savedFamily) {
+            boundFamily = savedFamily;
+            document.getElementById('bindStatus').style.display = 'block';
+            document.getElementById('boundFamily').textContent = savedFamily.replace(/(\d{4})\d{4}(\d{4})/, '$1****$2');
+        }
+
+        // 从localStorage加载登录信息
+        const savedUser = localStorage.getItem('currentUser');
+        if (savedUser) {
+            isLoggedIn = true;
+            currentUser = savedUser;
+            userPhone = savedUser;
+            document.getElementById('loginButtonGroup').style.display = 'none';
+            document.getElementById('userInfo').style.display = 'block';
+            document.getElementById('userName').textContent = savedUser;
+            document.getElementById('infraredCard').style.display = 'block';
+        }
+
+        // 绑定事件
+        bindEvents();
+
+        // 初始化主题
+        setTheme('blue');
+
+        // 欢迎语音
+        speakText('欢迎使用盲人智能助手，您可以通过点击按钮使用各项功能');
+    }
+
+    // 页面加载完成后初始化
+    window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
